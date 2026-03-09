@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CaaS — Context as a Service</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #050507;
+    --white: #F2F0EB;
+    --amber: #E8A030;
+    --amber-dim: #7A4E0D;
+    --green: #1DBA6A;
+    --gray: #1A1A22;
+    --gray-mid: #2E2E3A;
+    --gray-light: #5A5A72;
+    --grid: rgba(255,255,255,0.03);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Syne', sans-serif;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  .cursor {
+    width: 12px; height: 12px;
+    background: var(--amber);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s ease, width 0.2s ease, height 0.2s ease;
+    mix-blend-mode: screen;
+  }
+  .cursor-ring {
+    width: 36px; height: 36px;
+    border: 1px solid rgba(232,160,48,0.4);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.18s ease, width 0.2s ease, height 0.2s ease, border-color 0.2s;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+  }
+  .orb-1 { width: 600px; height: 600px; background: var(--amber); top: -200px; right: -100px; }
+  .orb-2 { width: 400px; height: 400px; background: var(--green); bottom: 10%; left: -100px; }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 48px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    background: rgba(5,5,7,0.7);
+    backdrop-filter: blur(20px);
+  }
+
+  .nav-logo {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--amber);
+  }
+  .nav-logo span { color: var(--white); }
+
+  .nav-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--gray-light);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .nav-cta {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--amber);
+    text-decoration: none;
+    border: 1px solid var(--amber-dim);
+    padding: 8px 20px;
+    letter-spacing: 0.08em;
+    transition: all 0.2s;
+    cursor: none;
+  }
+  .nav-cta:hover { background: var(--amber); color: var(--black); }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 140px 48px 80px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 32px; height: 1px;
+    background: var(--green);
+  }
+
+  .hero-headline {
+    font-size: clamp(56px, 9vw, 120px);
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: -0.04em;
+    margin-bottom: 40px;
+  }
+
+  .hero-headline .line-amber { color: var(--amber); }
+  .hero-headline .line-dim { color: var(--gray-light); }
+
+  .hero-sub {
+    font-size: clamp(16px, 2vw, 20px);
+    font-weight: 400;
+    color: var(--gray-light);
+    max-width: 560px;
+    line-height: 1.7;
+    margin-bottom: 56px;
+  }
+  .hero-sub strong { color: var(--white); font-weight: 600; }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn-primary {
+    background: var(--amber);
+    color: var(--black);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    padding: 16px 36px;
+    border: none;
+    cursor: none;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+  .btn-primary:hover { background: var(--white); transform: translateY(-2px); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--white);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 16px 36px;
+    border: 1px solid var(--gray-mid);
+    cursor: none;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+  .btn-ghost:hover { border-color: var(--white); }
+
+  /* TIMESTAMP BADGE */
+  .timestamp {
+    margin-top: 64px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--gray-mid);
+    padding: 12px 20px;
+    background: rgba(26,26,34,0.6);
+  }
+  .timestamp-dot {
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .timestamp-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--gray-light);
+    letter-spacing: 0.1em;
+  }
+  .timestamp-text strong { color: var(--green); }
+
+  /* PROBLEM SECTION */
+  .section {
+    position: relative;
+    z-index: 1;
+    padding: 120px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 48px;
+  }
+
+  .problem-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .problem-card {
+    background: var(--gray);
+    padding: 40px;
+    border-left: 3px solid transparent;
+    transition: border-color 0.2s;
+  }
+  .problem-card:hover { border-left-color: var(--amber); }
+
+  .problem-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray-light);
+    margin-bottom: 16px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .problem-card p {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--white);
+  }
+
+  /* HOW IT WORKS */
+  .how-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 64px;
+  }
+
+  .how-card {
+    background: var(--gray);
+    padding: 48px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .how-card::after {
+    content: attr(data-num);
+    position: absolute;
+    top: -20px; right: 20px;
+    font-size: 120px;
+    font-weight: 800;
+    color: rgba(255,255,255,0.03);
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .how-icon {
+    font-size: 28px;
+    margin-bottom: 24px;
+  }
+
+  .how-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--white);
+  }
+
+  .how-card p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--gray-light);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ARCHITECTURE */
+  .arch-block {
+    margin-top: 64px;
+    border: 1px solid var(--gray-mid);
+    padding: 48px;
+    background: var(--gray);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .arch-title {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 32px;
+  }
+
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .arch-node {
+    background: var(--black);
+    border: 1px solid var(--gray-mid);
+    padding: 16px 24px;
+    font-size: 12px;
+    color: var(--white);
+    letter-spacing: 0.06em;
+    text-align: center;
+    min-width: 140px;
+  }
+  .arch-node.highlight {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .arch-arrow {
+    color: var(--gray-light);
+    font-size: 20px;
+  }
+
+  /* WHO */
+  .who-list {
+    margin-top: 64px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .who-item {
+    background: var(--gray);
+    padding: 32px 40px;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .who-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--amber);
+    padding-top: 4px;
+    letter-spacing: 0.1em;
+  }
+
+  .who-item h3 {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .who-item p {
+    font-size: 13px;
+    color: var(--gray-light);
+    font-family: 'DM Mono', monospace;
+    line-height: 1.7;
+  }
+
+  /* CTA SECTION */
+  .cta-section {
+    position: relative;
+    z-index: 1;
+    padding: 120px 48px;
+    text-align: center;
+    border-top: 1px solid var(--gray-mid);
+  }
+
+  .cta-section h2 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: 24px;
+  }
+
+  .cta-section p {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--gray-light);
+    margin-bottom: 48px;
+    letter-spacing: 0.06em;
+  }
+
+  .email-form {
+    display: flex;
+    gap: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    justify-content: center;
+  }
+
+  .email-input {
+    background: var(--gray);
+    border: 1px solid var(--gray-mid);
+    border-right: none;
+    color: var(--white);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 16px 24px;
+    flex: 1;
+    outline: none;
+    letter-spacing: 0.04em;
+  }
+  .email-input::placeholder { color: var(--gray-light); }
+  .email-input:focus { border-color: var(--amber); }
+
+  .email-submit {
+    background: var(--amber);
+    color: var(--black);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 16px 28px;
+    border: none;
+    cursor: none;
+    letter-spacing: 0.06em;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  .email-submit:hover { background: var(--white); }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 1;
+    padding: 32px 48px;
+    border-top: 1px solid var(--gray-mid);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-left {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--gray-light);
+    letter-spacing: 0.1em;
+  }
+
+  .footer-right {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--gray-light);
+    letter-spacing: 0.1em;
+  }
+  .footer-right strong { color: var(--amber); }
+
+  /* Divider */
+  .divider {
+    position: relative;
+    z-index: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gray-mid), transparent);
+    margin: 0 48px;
+  }
+
+  /* Animations */
+  .fade-up {
+    opacity: 0;
+    transform: translateY(30px);
+    animation: fadeUp 0.8s ease forwards;
+  }
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .delay-1 { animation-delay: 0.1s; }
+  .delay-2 { animation-delay: 0.25s; }
+  .delay-3 { animation-delay: 0.4s; }
+  .delay-4 { animation-delay: 0.55s; }
+  .delay-5 { animation-delay: 0.7s; }
+
+  /* Big quote */
+  .big-quote {
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    color: var(--white);
+    max-width: 900px;
+    margin-top: 64px;
+    padding-left: 32px;
+    border-left: 3px solid var(--amber);
+  }
+  .big-quote span { color: var(--amber); }
+
+  @media (max-width: 768px) {
+    nav { padding: 20px 24px; }
+    .hero, .section { padding-left: 24px; padding-right: 24px; }
+    .problem-grid, .how-grid, .who-list { grid-template-columns: 1fr; }
+    .arch-flow { flex-direction: column; align-items: flex-start; }
+    footer { flex-direction: column; gap: 12px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">CaaS<span>.</span></div>
+  <div class="nav-tag">Context as a Service</div>
+  <a href="#waitlist" class="nav-cta">Join Waitlist</a>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow fade-up">The next layer of AI infrastructure</div>
+
+  <h1 class="hero-headline fade-up delay-1">
+    <div>Your AI</div>
+    <div class="line-amber">never forgets</div>
+    <div class="line-dim">again.</div>
+  </h1>
+
+  <p class="hero-sub fade-up delay-2">
+    CaaS is a <strong>portable context layer</strong> that travels with you across every AI tool, every session, every conversation — so you never have to re-explain who you are or what you're building.
+  </p>
+
+  <div class="hero-actions fade-up delay-3">
+    <a href="#waitlist" class="btn-primary">Get Early Access</a>
+    <a href="#how" class="btn-ghost">See How It Works →</a>
+  </div>
+
+  <div class="timestamp fade-up delay-4">
+    <div class="timestamp-dot"></div>
+    <div class="timestamp-text">
+      Conceived <strong>March 8, 2026</strong> — for inventors who build too many things to explain twice
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- PROBLEM -->
+<div class="section">
+  <div class="section-label">// The Problem</div>
+
+  <div class="big-quote fade-up">
+    Every time you open a new AI chat, <span>you start from zero.</span> Your projects, your goals, your history — gone. You're a stranger again.
+  </div>
+
+  <div class="problem-grid" style="margin-top: 64px;">
+    <div class="problem-card">
+      <h3>01 — Lost Context</h3>
+      <p>You spend the first 10 minutes of every session re-explaining your projects, your role, your goals.</p>
+    </div>
+    <div class="problem-card">
+      <h3>02 — Tool Fragmentation</h3>
+      <p>Your context lives in Claude, ChatGPT, Notion, your notes — but none of them talk to each other.</p>
+    </div>
+    <div class="problem-card">
+      <h3>03 — Idea Decay</h3>
+      <p>Great ideas discussed in one session are forgotten by the next. Nothing compounds.</p>
+    </div>
+    <div class="problem-card">
+      <h3>04 — No Continuity</h3>
+      <p>AI assistants are powerful but amnesiac. You do the remembering. You do the carrying.</p>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- HOW IT WORKS -->
+<div class="section" id="how">
+  <div class="section-label">// How CaaS Works</div>
+
+  <div class="how-grid">
+    <div class="how-card" data-num="1">
+      <div class="how-icon">🧠</div>
+      <h3>Store Your Context</h3>
+      <p>Your projects, goals, background, terminology — structured and stored in your personal CaaS vault. You control what goes in.</p>
+    </div>
+    <div class="how-card" data-num="2">
+      <div class="how-icon">⚡</div>
+      <h3>Inject Anywhere</h3>
+      <p>Via API, browser extension, or plugin — CaaS injects your context into any AI tool at the start of every session automatically.</p>
+    </div>
+    <div class="how-card" data-num="3">
+      <div class="how-icon">🔄</div>
+      <h3>Context Compounds</h3>
+      <p>Every session adds to your context. Decisions, ideas, progress — your AI grows smarter about you over time.</p>
+    </div>
+  </div>
+
+  <div class="arch-block">
+    <div class="arch-title">// Architecture</div>
+    <div class="arch-flow">
+      <div class="arch-node">Your Projects<br><small style="color:var(--gray-light)">Mastiff, CaaS, etc.</small></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node highlight">CaaS API<br><small>Context Engine</small></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node">Claude</div>
+      <div class="arch-arrow">+</div>
+      <div class="arch-node">ChatGPT</div>
+      <div class="arch-arrow">+</div>
+      <div class="arch-node">Any AI Tool</div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- WHO -->
+<div class="section">
+  <div class="section-label">// Who It's For</div>
+
+  <div class="who-list">
+    <div class="who-item">
+      <div class="who-num">01</div>
+      <div>
+        <h3>Inventors & Multi-Project Builders</h3>
+        <p>You're building 5 things at once. CaaS keeps all threads alive across every AI session.</p>
+      </div>
+    </div>
+    <div class="who-item">
+      <div class="who-num">02</div>
+      <div>
+        <h3>Indie Hackers & Solo Founders</h3>
+        <p>Your AI becomes a co-founder that actually remembers your product decisions.</p>
+      </div>
+    </div>
+    <div class="who-item">
+      <div class="who-num">03</div>
+      <div>
+        <h3>Researchers & Writers</h3>
+        <p>Long-form projects need long-term memory. CaaS gives your AI that continuity.</p>
+      </div>
+    </div>
+    <div class="who-item">
+      <div class="who-num">04</div>
+      <div>
+        <h3>AI Agent Developers</h3>
+        <p>Plug CaaS into your agents. Give every user a persistent context layer from day one.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- CTA -->
+<div class="cta-section" id="waitlist">
+  <h2>Be first.<br><span style="color:var(--amber)">Context is everything.</span></h2>
+  <p>// Early access — inventors, builders, and AI developers only</p>
+  <div class="email-form">
+    <input type="email" class="email-input" placeholder="your@email.com" id="emailInput">
+    <button class="email-submit" onclick="handleSubmit()">JOIN WAITLIST</button>
+  </div>
+  <p style="margin-top: 20px; font-size: 11px; color: var(--gray-light); font-family: 'DM Mono', monospace;">
+    No spam. No noise. Just a ping when we're ready.
+  </p>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">© 2026 CaaS — Context as a Service</div>
+  <div class="footer-right">Conceived <strong>March 8, 2026</strong> — Trinidad & Tobago 🇹🇹</div>
+</footer>
+
+<script>
+  // Custom cursor
+  const cursor = document.getElementById('cursor');
+  const ring = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cursor.style.left = mx + 'px';
+    cursor.style.top = my + 'px';
+  });
+
+  function animRing() {
+    rx += (mx - rx) * 0.12;
+    ry += (my - ry) *.12;
+    ring.style.left = rx + 'px';
+    ring.style.top = ry + 'px';
+    requestAnimationFrame(animRing);
+  }
+  animRing();
+
+  document.querySelectorAll('a, button, .problem-card, .how-card, .who-item').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      cursor.style.width = '20px';
+      cursor.style.height = '20px';
+      ring.style.width = '56px';
+      ring.style.height = '56px';
+      ring.style.borderColor = 'rgba(232,160,48,0.8)';
+    });
+    el.addEventListener('mouseleave', () => {
+      cursor.style.width = '12px';
+      cursor.style.height = '12px';
+      ring.style.width = '36px';
+      ring.style.height = '36px';
+      ring.style.borderColor = 'rgba(232,160,48,0.4)';
+    });
+  });
+
+  // Waitlist
+  function handleSubmit() {
+    const input = document.getElementById('emailInput');
+    const val = input.value.trim();
+    if (!val || !val.includes('@')) {
+      input.style.borderColor = '#ff4444';
+      setTimeout(() => input.style.borderColor = '', 1000);
+      return;
+    }
+    const btn = document.querySelector('.email-submit');
+    btn.textContent = '✓ YOU\'RE IN';
+    btn.style.background = '#1DBA6A';
+    input.value = '';
+    input.placeholder = 'Welcome to the future of context.';
+    input.disabled = true;
+  }
+
+  // Scroll fade-in for sections
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.problem-card, .how-card, .who-item, .arch-block, .big-quote').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>
